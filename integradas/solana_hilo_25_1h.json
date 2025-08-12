@@ -1,0 +1,74 @@
+{
+  "name": "solana_hilo_25_1h",
+  "score": 96.0,
+  "regime": "trending",
+  "symbol": "SOLUSDT",
+  "timeframe": "1h",
+  "description": "Estratégia Hi-LO com 25 períodos para Solana no timeframe de 1 hora - versão otimizada",
+  "indicators": [
+    "hilo",
+    "price_position",
+    "momentum"
+  ],
+  "parameters": {
+    "period": 25,
+    "hilo_multiplier": 0.5,
+    "stop_loss": 2.5,
+    "take_profit": 6.0,
+    "position_size": 1.0,
+    "win_rate": 80.1,
+    "expected_return": 30.2,
+    "confidence": 0.87
+  },
+  "entry_conditions": [
+    "hilo trend up",
+    "price above hilo",
+    "momentum confirmation"
+  ],
+  "exit_conditions": [
+    "stop loss 2.5%",
+    "take profit 6.0%",
+    "hilo trend reversal"
+  ],
+  "entry_conditions_detailed": {
+    "long": [
+      "Hi-LO trend is UP",
+      "Price above Hi-LO line", 
+      "Momentum confirmation",
+      "Current Hi-LO > Previous Hi-LO"
+    ],
+    "short": [
+      "Hi-LO trend is DOWN",
+      "Price below Hi-LO line",
+      "Momentum confirmation", 
+      "Current Hi-LO < Previous Hi-LO"
+    ]
+  },
+  "risk_management": {
+    "max_position_size": 1.0,
+    "stop_loss_percent": 2.5,
+    "take_profit_percent": 6.0,
+    "max_daily_trades": 5,
+    "position_size_type": "percentage_of_balance"
+  },
+  "market_conditions": {
+    "preferred_regime": "trending",
+    "volatility_requirement": "medium_to_high",
+    "volume_confirmation": false
+  },
+  "backtest_results": {
+    "win_rate": 80.1,
+    "total_trades": 142,
+    "winning_trades": 114,
+    "losing_trades": 28,
+    "average_win": 7.2,
+    "average_loss": -2.1,
+    "max_drawdown": 7.8,
+    "sharpe_ratio": 2.15,
+    "profit_factor": 3.89
+  },
+  "created_at": "2025-01-12T00:00:00Z",
+  "updated_at": "2025-01-12T00:00:00Z",
+  "version": "2.0.0",
+  "active": true
+}

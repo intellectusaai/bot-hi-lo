@@ -1,0 +1,42 @@
+{
+  "name": "odin_mega_ranging_100_232643",
+  "score": 100,
+  "regime": "ranging",
+  "parameters": {
+    "expected_return": 24.111529158717325,
+    "win_rate": 85.26825015019882,
+    "confidence": 0.8999999999999999,
+    "stop_loss": 2.0,
+    "take_profit": 4.0,
+    "position_size": 0.02
+  },
+  "indicators": [
+    "rsi",
+    "bollinger_bands",
+    "stochastic"
+  ],
+  "entry_conditions": [
+    "rsi < 30.0",
+    "price near bollinger_lower",
+    "stochastic oversold"
+  ],
+  "exit_conditions": [
+    "rsi > 70.0",
+    "price near bollinger_upper"
+  ],
+  "backtest_summary": {
+    "total_return": 29.531319272823776,
+    "win_rate": 90.0571429598209,
+    "num_trades": 54,
+    "max_drawdown": 7.341583660905943,
+    "sharpe_ratio": 2.48489399913581,
+    "learning_bonus": 5.0
+  },
+  "instructions": [
+    "1. Implemente os indicadores listados",
+    "2. Use entry_conditions para sinais de entrada",
+    "3. Use exit_conditions para sinais de saida",
+    "4. Aplique risk management",
+    "5. Teste em paper trading primeiro"
+  ]
+}

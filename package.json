@@ -1,0 +1,45 @@
+{
+  "name": "odin-binance-bot",
+  "version": "3.0.0",
+  "description": "ODIN Advanced Trading Bot - Multi-Strategy System with Hi-LO, Bollinger Bands, RSI and intelligent P&L calculation",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "test": "echo \"No tests specified\" && exit 0",
+    "lint": "echo \"No linting configured\" && exit 0"
+  },
+  "dependencies": {
+    "binance-api-node": "^0.12.3",
+    "node-telegram-bot-api": "^0.66.0",
+    "dotenv": "^16.4.5",
+    "winston": "^3.11.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "keywords": [
+    "trading",
+    "binance",
+    "futures",
+    "hi-lo",
+    "bollinger-bands",
+    "rsi",
+    "telegram",
+    "solana",
+    "multi-strategy",
+    "automated-trading",
+    "crypto-bot"
+  ],
+  "author": "ODIN Trading Systems",
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=7.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/odin-trading/binance-bot"
+  }
+}

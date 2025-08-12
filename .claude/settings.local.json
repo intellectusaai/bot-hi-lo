@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir:*)",
+      "Bash(npm install)",
+      "Bash(npm run test-telegram:*)",
+      "Bash(node:*)",
+      "Bash(npm run dev:*)",
+      "Bash(rm:*)",
+      "Bash(mv:*)",
+      "Bash(INICIAR_BOT.bat)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(npm start)",
+      "Bash(copy \"solana_hilo_14_1h.json\" \"solana_hilo_25_1h.json\")",
+      "Bash(cp:*)",
+      "Bash(git rm:*)"
+    ],
+    "deny": []
+  }
+}
