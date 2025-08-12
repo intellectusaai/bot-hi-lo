@@ -1,14 +1,14 @@
 {
   "name": "odin-binance-bot",
-  "version": "3.0.0",
-  "description": "ODIN Advanced Trading Bot - Multi-Strategy System with Hi-LO, Bollinger Bands, RSI and intelligent P&L calculation",
+  "version": "3.1.0",
+  "description": "ODIN Advanced Trading Bot - Multi-Strategy System with Position Recovery, Hi-LO, Bollinger Bands, RSI and intelligent P&L calculation",
   "main": "src/index.js",
-  "type": "module",
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "test": "echo \"No tests specified\" && exit 0",
-    "lint": "echo \"No linting configured\" && exit 0"
+    "lint": "echo \"No linting configured\" && exit 0",
+    "railway:deploy": "railway login && railway up"
   },
   "dependencies": {
     "binance-api-node": "^0.12.3",
@@ -31,7 +31,9 @@
     "solana",
     "multi-strategy",
     "automated-trading",
-    "crypto-bot"
+    "crypto-bot",
+    "position-recovery",
+    "trade-continuity"
   ],
   "author": "ODIN Trading Systems",
   "license": "MIT",

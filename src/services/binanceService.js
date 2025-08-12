@@ -5,11 +5,14 @@ const logger = require('../utils/logger');
 
 class BinanceService {
   constructor() {
+    this.timeOffset = 0;
+    this.lastSyncTime = 0;
+    
     this.client = Binance({
       apiKey: config.binance.apiKey,
       apiSecret: config.binance.secretKey,
       futures: true,
-      getTime: () => Date.now(),
+      getTime: () => this.getSynchronizedTime(),
       recvWindow: 10000
     });
     
@@ -35,6 +38,9 @@ class BinanceService {
 
   async initialize() {
     try {
+      // Primeiro sincronizar tempo com servidor Binance
+      await this.synchronizeTime();
+      
       this.exchangeInfo = await this.client.futuresExchangeInfo();
       
       // Store symbol information for precision handling
@@ -50,8 +56,13 @@ class BinanceService {
         });
       });
       
+      // Configurar alavancagem para o símbolo principal
+      await this.setLeverage(config.trading.symbol, config.trading.leverage);
+      
       this.isConnected = true;
       logger.info('Binance Futures API connected successfully');
+      logger.info(`Time synchronized with Binance server. Offset: ${this.timeOffset}ms`);
+      logger.info(`Leverage set to ${config.trading.leverage}x for ${config.trading.symbol}`);
       logger.info(`Loaded ${this.symbolInfo.size} symbol configurations`);
       return true;
     } catch (error) {
@@ -109,6 +120,78 @@ class BinanceService {
       return positions.filter(pos => parseFloat(pos.positionAmt) !== 0);
     } catch (error) {
       logger.error('Error getting positions:', error.message);
+      throw error;
+    }
+  }
+
+  async setLeverage(symbol, leverage) {
+    try {
+      const result = await this.client.futuresLeverage({
+        symbol: symbol,
+        leverage: leverage
+      });
+      
+      logger.info(`Leverage set successfully for ${symbol}: ${leverage}x`);
+      return result;
+    } catch (error) {
+      logger.error(`Error setting leverage for ${symbol}:`, error.message);
+      throw error;
+    }
+  }
+
+  calculatePositionPnL(position, currentPrice = null) {
+    try {
+      const entryPrice = parseFloat(position.entryPrice);
+      const positionAmt = parseFloat(position.positionAmt);
+      const markPrice = currentPrice || parseFloat(position.markPrice);
+      
+      if (positionAmt === 0) {
+        return { pnl: 0, pnlPercent: 0, unrealizedPnl: 0 };
+      }
+      
+      let pnlPercent = 0;
+      let unrealizedPnl = parseFloat(position.unRealizedProfit || 0);
+      
+      if (positionAmt > 0) {
+        // Posição LONG
+        pnlPercent = ((markPrice - entryPrice) / entryPrice) * 100;
+      } else {
+        // Posição SHORT  
+        pnlPercent = ((entryPrice - markPrice) / entryPrice) * 100;
+      }
+      
+      // Aplicar alavancagem ao percentual
+      const leveragedPnlPercent = pnlPercent * config.trading.leverage;
+      
+      return {
+        pnl: pnlPercent,
+        pnlPercent: leveragedPnlPercent,
+        unrealizedPnl: unrealizedPnl,
+        positionSide: positionAmt > 0 ? 'LONG' : 'SHORT',
+        entryPrice: entryPrice,
+        currentPrice: markPrice,
+        positionSize: Math.abs(positionAmt)
+      };
+    } catch (error) {
+      logger.error('Error calculating position P&L:', error.message);
+      return { pnl: 0, pnlPercent: 0, unrealizedPnl: 0 };
+    }
+  }
+
+  async getPositionsWithPnL() {
+    try {
+      const positions = await this.client.futuresPositionRisk();
+      const activePositions = positions.filter(pos => parseFloat(pos.positionAmt) !== 0);
+      
+      return activePositions.map(position => {
+        const pnlData = this.calculatePositionPnL(position);
+        return {
+          ...position,
+          ...pnlData
+        };
+      });
+    } catch (error) {
+      logger.error('Error getting positions with P&L:', error.message);
       throw error;
     }
   }
@@ -596,6 +679,67 @@ class BinanceService {
     this.wsConnected = false;
     this.priceCallbacks.clear();
     logger.info('WebSocket connection closed');
+  }
+
+  async synchronizeTime() {
+    try {
+      const startTime = Date.now();
+      const serverTimeResponse = await this.client.time();
+      const endTime = Date.now();
+      
+      // O serverTime pode vir como número ou objeto com propriedade serverTime
+      const serverTime = typeof serverTimeResponse === 'number' ? 
+                        serverTimeResponse : 
+                        serverTimeResponse.serverTime;
+      
+      if (!serverTime) {
+        logger.error('Invalid server time response:', serverTimeResponse);
+        this.timeOffset = 0;
+        return false;
+      }
+      
+      // Calcular o tempo de round-trip e ajustar
+      const roundTripTime = endTime - startTime;
+      const adjustedServerTime = serverTime + (roundTripTime / 2);
+      
+      // Calcular offset
+      this.timeOffset = adjustedServerTime - endTime;
+      this.lastSyncTime = endTime;
+      
+      logger.info(`Time synchronized with Binance server:`);
+      logger.info(`- Local time: ${endTime}`);
+      logger.info(`- Server time: ${serverTime}`);
+      logger.info(`- Round trip: ${roundTripTime}ms`);
+      logger.info(`- Time offset: ${this.timeOffset}ms`);
+      
+      return true;
+    } catch (error) {
+      logger.error('Failed to synchronize time with Binance server:', error.message);
+      this.timeOffset = 0;
+      return false;
+    }
+  }
+
+  getSynchronizedTime() {
+    const currentTime = Date.now();
+    
+    // Re-sincronizar a cada 30 minutos
+    if (currentTime - this.lastSyncTime > 30 * 60 * 1000) {
+      this.synchronizeTime().catch(error => {
+        logger.error('Auto time sync failed:', error.message);
+      });
+    }
+    
+    const synchronizedTime = currentTime + (this.timeOffset || 0);
+    
+    // Verificar se o timestamp é válido
+    if (isNaN(synchronizedTime) || synchronizedTime <= 0) {
+      logger.warn('Invalid synchronized time, using local time');
+      return currentTime;
+    }
+    
+    // Retornar como número inteiro (Binance requer timestamp em milissegundos inteiros)
+    return Math.floor(synchronizedTime);
   }
 }
 

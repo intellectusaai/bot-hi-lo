@@ -22,7 +22,7 @@ class TelegramService {
       this.isConnected = true;
       
       logger.info('Telegram bot initialized successfully');
-      await this.sendMessage('🚀 <b>ODIN INTEGRATED STRATEGIES BOT v3.0</b>\n\n📊 Sistema de múltiplas estratégias carregado\n🎯 Estratégias com Score 100/100\n⚡ Pronto para operar!');
+      await this.sendMessage(`🚀 <b>ODIN INTEGRATED STRATEGIES BOT v3.0</b>\n\n📊 Sistema de múltiplas estratégias carregado\n🎯 Estratégias com Score 100/100\n⚡ <b>Alavancagem: ${config.trading.leverage}x</b>\n✅ Pronto para operar!`);
       
       return true;
     } catch (error) {
@@ -63,7 +63,7 @@ class TelegramService {
     }
   }
 
-  async sendTradeAlert(type, analysis, orderResult = null, tradePnL = null, targets = null) {
+  async sendTradeAlert(type, analysis, orderResult = null, tradePnL = null, targets = null, currentPositions = null) {
     let emoji = '';
     let action = '';
     let isEntry = false;
@@ -97,6 +97,7 @@ class TelegramService {
 
     let message = `${emoji} <b>${action}</b>\n`;
     message += `📊 <b>${config.trading.symbol}</b> - $${analysis.currentPrice.toFixed(4)}\n`;
+    message += `⚡ <b>Alavancagem: ${config.trading.leverage}x</b>\n`;
     
     // Para entradas, mostrar detalhes da estratégia
     if (isEntry) {
@@ -138,6 +139,20 @@ class TelegramService {
       if (orderResult && orderResult.origQty) {
         message += `📦 Quantidade: <b>${orderResult.origQty}</b>\n`;
       }
+    }
+
+    // Para TODAS as operações, mostrar P&L de posições existentes
+    if (currentPositions && currentPositions.length > 0) {
+      message += `\n💼 <b>POSIÇÕES ATIVAS:</b>\n`;
+      currentPositions.forEach(position => {
+        const pnlEmoji = position.pnlPercent >= 0 ? '💰' : '💸';
+        const pnlSign = position.pnlPercent >= 0 ? '+' : '';
+        const sideEmoji = position.positionSide === 'LONG' ? '🟢' : '🔴';
+        
+        message += `${pnlEmoji}${sideEmoji} ${position.positionSide} ${position.symbol}: <b>${pnlSign}${position.pnlPercent.toFixed(2)}%</b>\n`;
+        message += `   💰 Entrada: $${position.entryPrice.toFixed(4)} | Atual: $${position.currentPrice.toFixed(4)}\n`;
+        message += `   💲 P&L Real: <b>$${position.unrealizedPnl.toFixed(2)}</b>\n`;
+      });
     }
 
     message += `\n⏰ ${new Date().toLocaleTimeString('pt-BR')}`;
@@ -227,13 +242,51 @@ class TelegramService {
     await this.sendMessage(message);
   }
 
+  async sendPnLUpdate(currentPositions) {
+    if (!currentPositions || currentPositions.length === 0) {
+      return; // Não enviar se não há posições
+    }
+
+    let message = `💼 <b>UPDATE P&L - POSIÇÕES ATIVAS</b>\n`;
+    message += `⏰ ${new Date().toLocaleTimeString('pt-BR')}\n`;
+    message += `⚡ <b>Alavancagem: ${config.trading.leverage}x</b>\n\n`;
+    
+    let totalPnL = 0;
+    let totalUnrealizedPnL = 0;
+    
+    currentPositions.forEach(position => {
+      const pnlEmoji = position.pnlPercent >= 0 ? '💰' : '💸';
+      const pnlSign = position.pnlPercent >= 0 ? '+' : '';
+      const sideEmoji = position.positionSide === 'LONG' ? '🟢' : '🔴';
+      
+      totalPnL += position.pnlPercent;
+      totalUnrealizedPnL += position.unrealizedPnl;
+      
+      message += `${pnlEmoji}${sideEmoji} <b>${position.positionSide} ${position.symbol}</b>\n`;
+      message += `📊 P&L: <b>${pnlSign}${position.pnlPercent.toFixed(2)}%</b>\n`;
+      message += `💰 Entrada: $${position.entryPrice.toFixed(4)}\n`;
+      message += `📈 Atual: $${position.currentPrice.toFixed(4)}\n`;
+      message += `💲 P&L Real: <b>$${position.unrealizedPnl.toFixed(2)}</b>\n`;
+      message += `📦 Quantidade: ${position.positionSize.toFixed(2)}\n\n`;
+    });
+    
+    // Total geral
+    const totalEmoji = totalPnL >= 0 ? '💰' : '💸';
+    const totalSign = totalPnL >= 0 ? '+' : '';
+    message += `${totalEmoji} <b>TOTAL P&L: ${totalSign}${totalPnL.toFixed(2)}%</b>\n`;
+    message += `💲 <b>TOTAL REAL: $${totalUnrealizedPnL.toFixed(2)}</b>`;
+
+    await this.sendMessage(message);
+  }
+
   async sendPeriodicReport(stats) {
     let message = `📋 <b>RELATÓRIO HORÁRIO - SOLANA HI-LO</b>\n`;
     message += `⏰ ${new Date().toLocaleString('pt-BR')}\n\n`;
     
     // Status do bot
     message += `🎯 <b>${stats.activeStrategy || 'Nenhuma'}</b>\n`;
-    message += `📊 <b>${stats.symbol}</b> - $${stats.currentPrice}\n\n`;
+    message += `📊 <b>${stats.symbol}</b> - $${stats.currentPrice}\n`;
+    message += `⚡ <b>Alavancagem: ${config.trading.leverage}x</b>\n\n`;
     
     // Indicadores Hi-LO
     if (stats.indicators && stats.indicators.hilo) {

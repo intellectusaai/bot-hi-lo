@@ -19,6 +19,7 @@ class OdinTradingBot {
     this.monitoringInterval = null;
     this.dailyReportInterval = null;
     this.periodicReportInterval = null;
+    this.pnlUpdateInterval = null;
     this.lastPositionUpdateTime = 0;
   }
 
@@ -43,7 +44,7 @@ class OdinTradingBot {
         logger.warn('Telegram not connected, continuing without notifications');
       }
 
-      await this.telegram.sendStatusUpdate('INITIALIZING', 'Bot starting up...');
+      await this.telegram.sendStatusUpdate('INITIALIZING', 'Bot iniciando... Verificando posições existentes...');
 
       this.lastAccountInfo = await this.binance.getAccountInfo();
       this.riskManager.updateBalance(parseFloat(this.lastAccountInfo.totalWalletBalance));
@@ -55,6 +56,9 @@ class OdinTradingBot {
         await this.telegram.sendStatusUpdate('STRATEGY_LOADED', 
           `Active Strategy: ${activeStrategy.name}\nScore: ${activeStrategy.score}\nWin Rate: ${activeStrategy.parameters?.win_rate || 'N/A'}%`);
       }
+
+      // Verificar posições abertas na inicialização
+      await this.checkExistingPositions();
 
       logger.info('Bot initialized successfully');
       await this.telegram.sendStatusUpdate('ONLINE', 'Bot operacional');
@@ -112,6 +116,13 @@ class OdinTradingBot {
           logger.error('Periodic report error:', error);
         });
       }, 60 * 60 * 1000);
+
+      // Update de P&L a cada 5 minutos (somente se houver posições abertas)
+      this.pnlUpdateInterval = setInterval(() => {
+        this.sendPnLUpdates().catch(error => {
+          logger.error('P&L update error:', error);
+        });
+      }, 5 * 60 * 1000);
 
       process.on('SIGINT', () => {
         logger.info('Received SIGINT, shutting down gracefully...');
@@ -294,7 +305,10 @@ class OdinTradingBot {
           tradeType = 'EXIT';
         }
         
-        await this.telegram.sendTradeAlert(tradeType, analysis, order, tradePnL, targets);
+        // Obter todas as posições atuais com P&L para mostrar no alerta
+        const allPositionsWithPnL = await this.binance.getPositionsWithPnL();
+        
+        await this.telegram.sendTradeAlert(tradeType, analysis, order, tradePnL, targets, allPositionsWithPnL);
         
         this.riskManager.recordTrade(tradePnL || 0);
         logger.info(`Trade executed successfully: ${side} ${positionSize} ${config.trading.symbol}${tradePnL ? ` - P&L: ${tradePnL.toFixed(2)}%` : ''}`);
@@ -351,7 +365,11 @@ class OdinTradingBot {
         }
 
         const analysis = this.strategy.analyze();
-        await this.telegram.sendTradeAlert(alertType, analysis, order, exitInfo.pnl, null);
+        
+        // Obter posições restantes com P&L para mostrar no alerta
+        const remainingPositionsWithPnL = await this.binance.getPositionsWithPnL();
+        
+        await this.telegram.sendTradeAlert(alertType, analysis, order, exitInfo.pnl, null, remainingPositionsWithPnL);
         
         // Record trade result in strategy tracker
         this.strategy.recordTradeResult({ 
@@ -455,6 +473,21 @@ class OdinTradingBot {
     return (Date.now() - this.lastPositionUpdateTime) > tenMinutes;
   }
 
+  async sendPnLUpdates() {
+    if (!this.isRunning) return;
+
+    try {
+      const positionsWithPnL = await this.binance.getPositionsWithPnL();
+      
+      if (positionsWithPnL && positionsWithPnL.length > 0) {
+        await this.telegram.sendPnLUpdate(positionsWithPnL);
+        logger.info(`P&L update sent for ${positionsWithPnL.length} positions`);
+      }
+    } catch (error) {
+      logger.error('Error sending P&L updates:', error);
+    }
+  }
+
   calculateTargetPrices(entryPrice, side, activeStrategy) {
     // Obter parâmetros da estratégia ativa ou usar padrões
     let stopLossPercent = config.trading.stopLossPercent;
@@ -484,6 +517,77 @@ class OdinTradingBot {
     return targets;
   }
 
+  async checkExistingPositions() {
+    try {
+      logger.info('Checking for existing open positions...');
+      
+      const positions = await this.binance.getPositions();
+      const openPositions = positions.filter(pos => parseFloat(pos.positionAmt) !== 0);
+      
+      if (openPositions.length === 0) {
+        logger.info('No open positions found - starting fresh');
+        await this.telegram.sendMessage('✅ Nenhuma posição aberta encontrada. Iniciando monitoramento...');
+        return;
+      }
+
+      // Encontrou posições abertas
+      logger.info(`Found ${openPositions.length} open position(s)`);
+      
+      for (const position of openPositions) {
+        const symbol = position.symbol;
+        const size = parseFloat(position.positionAmt);
+        const entryPrice = parseFloat(position.entryPrice);
+        const markPrice = parseFloat(position.markPrice);
+        const unrealizedPnl = parseFloat(position.unRealizedPnl);
+        const percentage = parseFloat(position.percentage);
+        const side = size > 0 ? 'LONG' : 'SHORT';
+        
+        // Calcular P&L em porcentagem
+        let pnlPercent = 0;
+        if (side === 'LONG') {
+          pnlPercent = ((markPrice - entryPrice) / entryPrice) * 100;
+        } else {
+          pnlPercent = ((entryPrice - markPrice) / entryPrice) * 100;
+        }
+
+        // Calcular targets baseado na posição existente
+        const activeStrategy = this.strategy.strategyManager.getActiveStrategy();
+        let stopLossPercent = config.trading.stopLossPercent;
+        let takeProfitPercent = config.trading.takeProfitPercent;
+
+        if (activeStrategy && activeStrategy.parameters) {
+          stopLossPercent = activeStrategy.parameters.stop_loss || stopLossPercent;
+          takeProfitPercent = activeStrategy.parameters.take_profit || takeProfitPercent;
+        }
+
+        const targets = this.calculateTargets(entryPrice, side === 'LONG' ? 'BUY' : 'SELL', stopLossPercent, takeProfitPercent);
+
+        // Enviar notificação sobre posição encontrada
+        const message = `🔄 POSIÇÃO EXISTENTE DETECTADA!\n\n` +
+          `📊 **${symbol}** ${side}\n` +
+          `💰 Tamanho: ${Math.abs(size).toFixed(4)}\n` +
+          `🎯 Entrada: $${entryPrice.toFixed(4)}\n` +
+          `📈 Preço Atual: $${markPrice.toFixed(4)}\n` +
+          `💵 P&L: ${pnlPercent.toFixed(2)}% (${unrealizedPnl.toFixed(2)} USDT)\n\n` +
+          `🎯 **Targets:**\n` +
+          `✅ Take Profit: $${targets.takeProfit?.toFixed(4)} (${targets.takeProfitPercent}%)\n` +
+          `❌ Stop Loss: $${targets.stopLoss?.toFixed(4)} (${targets.stopLossPercent}%)\n\n` +
+          `🤖 Continuando monitoramento da posição...`;
+
+        await this.telegram.sendMessage(message);
+        
+        logger.info(`Continuing monitoring for ${symbol} ${side} position - P&L: ${pnlPercent.toFixed(2)}%`);
+      }
+
+      // Atualizar posições atuais para o monitoramento
+      this.currentPositions = positions;
+      
+    } catch (error) {
+      logger.error('Error checking existing positions:', error);
+      await this.telegram.sendErrorAlert(error, 'Position check on startup');
+    }
+  }
+
   async stop() {
     logger.info('Stopping Odin Trading Bot...');
     this.isRunning = false;
@@ -502,6 +606,10 @@ class OdinTradingBot {
 
     if (this.periodicReportInterval) {
       clearInterval(this.periodicReportInterval);
+    }
+
+    if (this.pnlUpdateInterval) {
+      clearInterval(this.pnlUpdateInterval);
     }
 
     // Fechar conexão WebSocket

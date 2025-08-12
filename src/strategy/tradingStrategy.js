@@ -465,6 +465,7 @@ class TradingStrategy {
 
     // ATR-based stop loss (fallback)
     if (analysis.atr) {
+      const positionSide = positionAmount > 0 ? 'LONG' : 'SHORT';
       const atrStopLoss = ATR.getStopLossPrice(entryPrice, analysis.atr, config.strategy.atrMultiplier, positionSide);
       if (atrStopLoss) {
         const atrStopPercent = Math.abs((atrStopLoss - entryPrice) / entryPrice) * 100;
