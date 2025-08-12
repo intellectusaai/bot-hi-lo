@@ -3,7 +3,7 @@
 echo "🚀 Starting deployment..."
 
 # Update code
-git pull origin master
+git pull origin main
 
 # Install dependencies
 npm install --production

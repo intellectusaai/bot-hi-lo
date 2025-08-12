@@ -15,7 +15,10 @@
       "Bash(copy \"solana_hilo_14_1h.json\" \"solana_hilo_25_1h.json\")",
       "Bash(cp:*)",
       "Bash(git rm:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(git remote add:*)",
+      "Bash(git branch:*)",
+      "Bash(git push:*)"
     ],
     "deny": []
   }
