@@ -3,6 +3,7 @@
   "version": "3.0.0",
   "description": "ODIN Advanced Trading Bot - Multi-Strategy System with Hi-LO, Bollinger Bands, RSI and intelligent P&L calculation",
   "main": "src/index.js",
+  "type": "module",
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
